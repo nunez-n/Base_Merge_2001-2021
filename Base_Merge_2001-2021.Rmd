@@ -1,0 +1,87 @@
+---
+title: "Base_Merge_2001-2021"
+output: html_document
+date: "2026-06-03"
+---
+```{r}
+library(rio)
+library(purrr)
+library(tidyverse)
+NEP2001=import("NEP_distrito2001.csv")
+NEP2006=import("NEP_distrito2006.csv")
+NEP2011=import("NEP_distrito2011.csv")
+NEP2016=import("NEP_distrito2016.csv")
+NEP2020=import("NEP_distrito2020.csv")
+NEP2021=import("NEP_distrito2021.csv")
+```
+
+```{r}
+NEP_panel <- reduce(
+  list(NEP2001, NEP2006, NEP2011, NEP2016, NEP2020, NEP2021),
+  full_join,
+  by = "distrito_electoral"
+)
+
+NEP_panel
+```
+
+```{r}
+NEP_panel <- NEP_panel %>%
+  pivot_longer(
+    cols = -distrito_electoral,
+    names_to = c(".value", "anio"),
+    names_pattern = "(NEP)(\\d{4})"
+  )
+
+NEP_panel
+```
+
+```{r}
+censo2007= import("censo2007_heterogeneidad_linguistica.csv")
+censo2017= import("censo2017_heterogeneidad_linguistica.csv")
+```
+
+```{r}
+censo2007 <- censo2007 %>%
+  crossing(anio = c("2001", "2006", "2011"))
+
+censo2017 <- censo2017 %>%
+  crossing(anio = c("2016", "2020", "2021"))
+```
+
+```{r}
+indice_linguistico <- bind_rows(
+  censo2007,
+  censo2017
+)
+```
+
+```{r}
+Merge <- NEP_panel %>%
+  left_join(
+    indice_linguistico,
+    by = c("distrito_electoral", "anio")
+  )
+
+Merge
+```
+
+
+```{r}
+modelo1 = lm(NEP ~ heterogeneidad_linguistica, data = Merge)
+
+summary(modelo1)
+```
+
+```{r}
+modelo2 <- lm(
+  NEP ~ heterogeneidad_linguistica + factor(anio),
+  data = Merge
+)
+
+summary(modelo2)
+```
+```{r}
+write.csv(Merge, "Merge.csv", row.names = FALSE)
+```
+
